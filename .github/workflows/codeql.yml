@@ -37,26 +37,41 @@ jobs:
       matrix:
         include:
           - language: java-kotlin
-            build-mode: autobuild
+            build-mode: manual
           - language: actions
             build-mode: none
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # autobuild runs Maven, and this project targets 21. Without pinning it
-      # the build picks whatever the runner ships and the analysis can fail on
-      # a language level the code does not use.
+      # This project targets 21, so pin it rather than take whatever the runner
+      # ships. cache: maven matches ci.yml, which is the difference that kept CI
+      # green while the analysis failed.
       - if: matrix.language == 'java-kotlin'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: "21"
           distribution: temurin
+          cache: maven
 
       - uses: github/codeql-action/init@38112626f97ac1fd7acf3df7ebca51f4677c1b38 # v2.27.6
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
+
+      # Manual rather than autobuild. autobuild runs ./mvnw, and this project's
+      # wrapper is distributionType=only-script, so it fetches a Maven
+      # distribution over the network inside the traced build. That fetch failed
+      # and took the whole analysis with it:
+      #
+      #   wget: Failed to fetch .../apache-maven-3.10.2-bin.zip
+      #
+      # The URL is fine and CI is green, because ci.yml caches Maven and this
+      # workflow did not. Rather than depend on a warm cache, use the mvn the
+      # runner already ships: nothing is downloaded at analysis time. compile
+      # rather than package, since CodeQL only needs the classes.
+      - if: matrix.language == 'java-kotlin'
+        run: mvn -B -ntp -DskipTests compile
 
       - uses: github/codeql-action/analyze@38112626f97ac1fd7acf3df7ebca51f4677c1b38 # v2.27.6
         with:
