@@ -25,6 +25,11 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
+            // Off because there is nothing for CSRF to exploit: the next line makes
+            // this stateless, there is no session and no cookie, and a browser does
+            // not attach a Bearer token on its own. Every other decision in this
+            // chain is explained, and a scanner flags this line on sight, so the
+            // reasoning belongs next to it rather than in a dismissal comment.
             .csrf(csrf -> csrf.disable())
             .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
