@@ -1,14 +1,15 @@
 package dev.coreystevens.titlerate.controller;
 
 import dev.coreystevens.titlerate.support.PostgresTestcontainer;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -21,17 +22,27 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class DemoPageTest {
 
-    @Autowired TestRestTemplate rest;
+    @LocalServerPort int port;
+    RestTestClient rest;
+
+    @BeforeEach
+    void bindToTheRunningServer() {
+        rest = RestTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
+    }
+
+    private EntityExchangeResult<String> get(String path) {
+        return rest.get().uri(path).exchange().returnResult(String.class);
+    }
 
     @Test
     void rootServesThePageToAnAnonymousCaller() {
-        ResponseEntity<String> res = rest.getForEntity("/", String.class);
+        var res = get("/");
 
-        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(res.getHeaders().getContentType()).isNotNull();
-        assertThat(res.getHeaders().getContentType().toString()).startsWith("text/html");
-        assertThat(res.getBody()).isNotNull();
-        assertThat(res.getBody().toLowerCase()).contains("<!doctype html");
+        assertThat(res.getStatus()).isEqualTo(HttpStatus.OK);
+        assertThat(res.getResponseHeaders().getContentType()).isNotNull();
+        assertThat(res.getResponseHeaders().getContentType().toString()).startsWith("text/html");
+        assertThat(res.getResponseBody()).isNotNull();
+        assertThat(res.getResponseBody().toLowerCase()).contains("<!doctype html");
     }
 
     /**
@@ -41,7 +52,7 @@ class DemoPageTest {
      */
     @Test
     void pageNamesEveryFieldTheApiBinds() {
-        String body = rest.getForObject("/", String.class);
+        String body = get("/").getResponseBody();
 
         assertThat(body).isNotNull();
         assertThat(body)
@@ -65,8 +76,7 @@ class DemoPageTest {
      */
     @Test
     void permittingTheRootDoesNotOpenAuthenticatedRoutes() {
-        ResponseEntity<String> res = rest.getForEntity("/api/auth/me", String.class);
-
-        assertThat(res.getStatusCode()).isIn(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
+        assertThat(get("/api/auth/me").getStatus())
+            .isIn(HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN);
     }
 }

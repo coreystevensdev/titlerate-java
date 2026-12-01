@@ -5,11 +5,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.*;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.web.servlet.client.EntityExchangeResult;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,32 +31,37 @@ import static org.assertj.core.api.Assertions.assertThat;
 })
 class AuthRateLimitTest {
 
-    @Autowired TestRestTemplate rest;
+    @LocalServerPort int port;
+    RestTestClient rest;
+
     @Autowired AuthRateLimiter limiter;
 
     @BeforeEach
     void clearWindows() {
+        rest = RestTestClient.bindToServer().baseUrl("http://localhost:" + port).build();
         limiter.reset();
     }
 
-    private ResponseEntity<String> post(String path, String body) {
-        var h = new HttpHeaders();
-        h.setContentType(MediaType.APPLICATION_JSON);
-        return rest.exchange(path, HttpMethod.POST, new HttpEntity<>(body, h), String.class);
+    private EntityExchangeResult<String> post(String path, String body) {
+        return rest.post().uri(path)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(body)
+            .exchange()
+            .returnResult(String.class);
     }
 
-    private ResponseEntity<String> register(String email) {
+    private EntityExchangeResult<String> register(String email) {
         return post("/api/auth/register", "{\"email\":\"" + email + "\",\"password\":\"a-long-enough-password\"}");
     }
 
     @Test
     void registerIsCappedPerCaller() {
         for (int i = 1; i <= 3; i++) {
-            assertThat(register("ok" + i + "@example.com").getStatusCode())
+            assertThat(register("ok" + i + "@example.com").getStatus())
                 .as("request %d of 3 should be allowed", i)
                 .isNotEqualTo(HttpStatus.TOO_MANY_REQUESTS);
         }
-        assertThat(register("over@example.com").getStatusCode())
+        assertThat(register("over@example.com").getStatus())
             .isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
     }
 
@@ -62,14 +71,13 @@ class AuthRateLimitTest {
             register("retry" + i + "@example.com");
         }
         var res = register("blocked@example.com");
-        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
-        assertThat(res.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isNotBlank();
+        assertThat(res.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(res.getResponseHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isNotBlank();
     }
 
-    // Logs in with correct credentials rather than wrong ones. A 401 body makes the
-    // JDK's HttpURLConnection abandon the request in streaming mode, so a failed
-    // login cannot be asserted through TestRestTemplate without swapping the client.
-    private ResponseEntity<String> login(String email) {
+    // Correct credentials, so a rejection can only have come from the limiter and
+    // not from the authentication failure path, which has its own status.
+    private EntityExchangeResult<String> login(String email) {
         return post("/api/auth/login",
             "{\"email\":\"" + email + "\",\"password\":\"a-long-enough-password\"}");
     }
@@ -79,16 +87,16 @@ class AuthRateLimitTest {
         register("login-subject@example.com");
 
         for (int i = 1; i <= 4; i++) {
-            assertThat(login("login-subject@example.com").getStatusCode())
+            assertThat(login("login-subject@example.com").getStatus())
                 .as("login %d of 4 should be allowed", i)
                 .isNotEqualTo(HttpStatus.TOO_MANY_REQUESTS);
         }
-        assertThat(login("login-subject@example.com").getStatusCode())
+        assertThat(login("login-subject@example.com").getStatus())
             .isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
 
         // Exhausting login must not spend the register budget: different abuse
         // shapes, sharing only a source address.
-        assertThat(register("still-allowed@example.com").getStatusCode())
+        assertThat(register("still-allowed@example.com").getStatus())
             .as("register budget must be untouched by login traffic")
             .isNotEqualTo(HttpStatus.TOO_MANY_REQUESTS);
     }
@@ -101,6 +109,6 @@ class AuthRateLimitTest {
         }
         var res = post("/api/calculate",
             "{\"state\":\"PA\",\"policyType\":\"OWNER\",\"amount\":50000,\"simultaneousIssue\":false}");
-        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(res.getStatus()).isEqualTo(HttpStatus.OK);
     }
 }
