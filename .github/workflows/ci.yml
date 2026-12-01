@@ -20,7 +20,7 @@ jobs:
     # No postgres service here on purpose. The tests start their own via
     # Testcontainers, so a second one would sit idle while looking load-bearing.
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v4
         with:
@@ -62,7 +62,7 @@ jobs:
     needs: test
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Build Docker image
         run: docker build -f Dockerfile -t titlerate-java:smoke .
