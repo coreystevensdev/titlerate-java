@@ -3,7 +3,7 @@ package dev.coreystevens.titlerate.support;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Real Postgres for the test suite, replacing in-memory H2.
@@ -22,7 +22,7 @@ public class PostgresTestcontainer {
     @Bean
     @ServiceConnection
     @SuppressWarnings("resource") // Testcontainers closes it via its own JVM shutdown hook
-    PostgreSQLContainer<?> postgres() {
-        return new PostgreSQLContainer<>("postgres:16-alpine");
+    PostgreSQLContainer postgres() {
+        return new PostgreSQLContainer("postgres:16-alpine");
     }
 }

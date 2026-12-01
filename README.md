@@ -3,7 +3,7 @@
 ![CI](https://github.com/coreystevensdev/titlerate-java/actions/workflows/ci.yml/badge.svg)
 ![47 tests](https://img.shields.io/badge/tests-47-brightgreen)
 
-Title insurance premium calculator for PA and NJ. Spring Boot 3.5, Spring Security stateless JWT, Spring Data JPA, PostgreSQL. 47 tests (JUnit 5, MockMvc, a real embedded server for the responses an anonymous caller gets, and Testcontainers Postgres throughout). [Try it](https://titlerate.coreystevens.dev/): quote a premium in the browser, or `POST /api/calculate` with no token. Shares one EC2 instance with five other demos, deployed by GitHub Actions OIDC via SSM. Spin up locally with `docker compose up`.
+Title insurance premium calculator for PA and NJ. Spring Boot 4.2, Spring Security stateless JWT, Spring Data JPA, PostgreSQL. 47 tests (JUnit 5, MockMvc, a real embedded server for the responses an anonymous caller gets, and Testcontainers Postgres throughout). [Try it](https://titlerate.coreystevens.dev/): quote a premium in the browser, or `POST /api/calculate` with no token. Shares one EC2 instance with five other demos, deployed by GitHub Actions OIDC via SSM. Spin up locally with `docker compose up`.
 
 ## Try it
 
@@ -59,7 +59,7 @@ Open-ended final tiers (null `tierEnd`) absorb all remaining amount. The `breakd
 
 | Layer | Technology | Why |
 |---|---|---|
-| Runtime | Spring Boot 3.3, Java 21 | Familiar enterprise Java stack on the current LTS; CI, the Dockerfile and the compile target all pin 21 |
+| Runtime | Spring Boot 4.2, Java 21 | Familiar enterprise Java stack. CI and the compile target pin 21, the current LTS; the shipped image runs a Java 25 JRE over bytecode built for 21, so the runtime moves ahead of the language level rather than with it |
 | Auth | Spring Security stateless + JJWT 0.12.6 | `OncePerRequestFilter` validates Bearer tokens; no session state |
 | ORM | Spring Data JPA + Hibernate | JPQL tier query. Flyway owns the schema; Hibernate runs `ddl-auto=validate` and refuses to boot if the entities drift from it |
 | Passwords | BCrypt (Spring Security) | Industry-standard hashing with cost factor |
