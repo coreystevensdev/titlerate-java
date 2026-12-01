@@ -8,14 +8,19 @@ import jakarta.validation.constraints.Pattern;
 
 import java.math.BigDecimal;
 
+// Every message names its own field, because the handler returns them to the
+// caller verbatim and the bean defaults ("must not be null") do not say which
+// field they are about.
 public record PremiumRequest(
-    @NotBlank @Pattern(regexp = "PA|NJ", message = "state must be PA or NJ")
+    @NotBlank(message = "state is required")
+    @Pattern(regexp = "PA|NJ", message = "state must be PA or NJ")
     String state,
 
-    @NotNull
+    @NotNull(message = "policyType is required, OWNER or LENDER")
     PolicyType policyType,
 
-    @NotNull @DecimalMin(value = "1.00", message = "amount must be at least $1")
+    @NotNull(message = "amount is required")
+    @DecimalMin(value = "1.00", message = "amount must be at least $1")
     BigDecimal amount,
 
     boolean simultaneousIssue
