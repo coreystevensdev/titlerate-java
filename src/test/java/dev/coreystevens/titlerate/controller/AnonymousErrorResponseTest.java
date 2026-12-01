@@ -69,4 +69,30 @@ class AnonymousErrorResponseTest {
         assertThat(res.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(res.getBody()).contains("basePremium");
     }
+
+    // The three tests below assert the body, not just the status. Every message
+    // already existed on PremiumRequest; Spring's default 400 body dropped all
+    // of them, so a caller was told "Bad Request" and nothing else.
+    @Test
+    void anInvalidStateSaysWhichStatesAreCovered() {
+        var res = postCalculate("{\"state\":\"XX\",\"policyType\":\"OWNER\",\"amount\":100000,\"simultaneousIssue\":false}");
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(res.getBody()).contains("state must be PA or NJ");
+    }
+
+    @Test
+    void anAmountBelowTheFloorSaysWhatTheFloorIs() {
+        var res = postCalculate("{\"state\":\"PA\",\"policyType\":\"OWNER\",\"amount\":0,\"simultaneousIssue\":false}");
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(res.getBody()).contains("amount must be at least $1");
+    }
+
+    @Test
+    void aPolicyTypeOutsideTheEnumStillExplainsItself() {
+        // Fails in Jackson before validation runs, so it reaches a different
+        // handler than the two above and used to answer with a bare 400.
+        var res = postCalculate("{\"state\":\"PA\",\"policyType\":\"NOT_A_TYPE\",\"amount\":100000,\"simultaneousIssue\":false}");
+        assertThat(res.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(res.getBody()).contains("policyType is OWNER or LENDER");
+    }
 }
