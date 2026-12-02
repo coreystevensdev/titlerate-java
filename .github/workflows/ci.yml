@@ -29,7 +29,30 @@ jobs:
           cache: maven
 
       - name: Run tests
+        # jacoco's check goal is bound to verify, so this enforces the floors in
+        # pom.xml. A violation prints at ERROR and fails; a pass prints at INFO,
+        # which -q swallows, hence the step below.
         run: ./mvnw verify -q
+
+      # The floors live in pom.xml and fail the build on their own. This exists so
+      # the number is visible, which was the whole point: jacoco had never run here
+      # and nobody could see what the coverage was.
+      - name: Coverage report
+        run: |
+          python3 - <<'EOF'
+          import csv, io, os, sys
+          p = "target/site/jacoco/jacoco.csv"
+          if not os.path.exists(p):
+              sys.exit("no jacoco.csv; did the report goal run?")
+          rows = list(csv.DictReader(io.open(p)))
+          if not rows:
+              sys.exit("jacoco.csv has no rows")
+          for k in ("LINE", "BRANCH", "INSTRUCTION", "METHOD"):
+              miss = sum(int(r[k + "_MISSED"]) for r in rows)
+              cov = sum(int(r[k + "_COVERED"]) for r in rows)
+              print(f"{k:<12} {100 * cov / (miss + cov):6.2f}%  ({cov}/{miss + cov})")
+          print(f"{len(rows)} classes measured")
+          EOF
 
       # The badge was 38 against a suite of 39 before anyone noticed, because
       # nothing read it back. Surefire's own XML is the source of truth.

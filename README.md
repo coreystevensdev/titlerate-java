@@ -108,8 +108,13 @@ docker compose up
 ## Running Tests
 
 ```bash
-./mvnw test
+./mvnw test     # the 47 tests
+./mvnw verify   # same, plus the jacoco coverage floors
 ```
+
+Testcontainers starts a real `postgres:16-alpine`, so Docker has to be running.
+
+Coverage is gated by jacoco on `verify`, which is what CI runs. Line coverage is 94.40% and branch 77.78%, measured 2026-12-01 across 20 classes, with floors a point under each. Branch is the lower number and the one worth watching: a new unexercised conditional shows up there first while line coverage can stay flat through it. `TitlerateJavaApplication` is 33% of 3 lines and stays counted rather than excluded, because it is the Spring Boot entrypoint and a test for it would assert the framework's behaviour rather than this code's. The floors are the claim; the percentages are what they were on that date and move with any commit.
 
 ## Known Limitations
 
