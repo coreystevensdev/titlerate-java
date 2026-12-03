@@ -2,7 +2,10 @@ package dev.coreystevens.titlerate.controller;
 
 import tools.jackson.databind.ObjectMapper;
 import dev.coreystevens.titlerate.dto.AuthRequest;
+import dev.coreystevens.titlerate.repository.AppUserRepository;
+import dev.coreystevens.titlerate.security.AuthRateLimiter;
 import dev.coreystevens.titlerate.support.PostgresTestcontainer;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -25,6 +28,18 @@ class AuthControllerIntegrationTest {
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
+    @Autowired AuthRateLimiter rateLimiter;
+    @Autowired AppUserRepository users;
+
+    /** Register is capped at 5 an hour per address and MockMvc presents one
+     *  address for the whole class, so without this the sixth registration in
+     *  the file gets a 429 wherever it happens to land. Adding the duplicate
+     *  email test pushed me_withTamperedToken over the edge, which is the
+     *  shape of that bug: the test that fails is never the one you changed. */
+    @BeforeEach
+    void clearRateLimits() {
+        rateLimiter.reset();
+    }
 
     private String registerAndGetToken(String email) throws Exception {
         var req = new AuthRequest(email, "correct-horse-battery-staple");
@@ -34,6 +49,70 @@ class AuthControllerIntegrationTest {
             .andExpect(status().isCreated())
             .andReturn();
         return mapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
+    }
+
+    @Test
+    void me_withATokenForADeletedAccount_returns401() throws Exception {
+        var email = "deleted-" + java.util.UUID.randomUUID() + "@example.com";
+        var token = registerAndGetToken(email);
+
+        users.findByEmail(email).ifPresent(users::delete);
+
+        // The token is still signed and unexpired, so authentication succeeds
+        // and only the row lookup can refuse. An endpoint that trusted the
+        // principal without this check would operate on a ghost identity.
+        mvc.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void register_withAnAlreadyRegisteredEmail_returns409() throws Exception {
+        var email = "duplicate-" + java.util.UUID.randomUUID() + "@example.com";
+        registerAndGetToken(email);
+
+        var again = new AuthRequest(email, "a-different-password");
+        mvc.perform(post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(again)))
+            .andExpect(status().isConflict());
+    }
+
+    @Test
+    void login_withTheWrongPassword_returns401AndNoToken() throws Exception {
+        var email = "wrongpass-" + java.util.UUID.randomUUID() + "@example.com";
+        registerAndGetToken(email);
+
+        // Same 401 and same message as an unknown email, so the response is not
+        // an oracle for which accounts exist.
+        var wrong = new AuthRequest(email, "not-the-password");
+        mvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(wrong)))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.token").doesNotExist());
+    }
+
+    @Test
+    void login_withAnUnknownEmail_returns401() throws Exception {
+        var unknown = new AuthRequest("nobody-" + java.util.UUID.randomUUID() + "@example.com",
+            "correct-horse-battery-staple");
+        mvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(unknown)))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void login_withTheRightPassword_returnsAToken() throws Exception {
+        var email = "goodpass-" + java.util.UUID.randomUUID() + "@example.com";
+        registerAndGetToken(email);
+
+        var right = new AuthRequest(email, "correct-horse-battery-staple");
+        mvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(right)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.token").isNotEmpty());
     }
 
     @Test

@@ -166,12 +166,19 @@
 										<limit>
 											<counter>LINE</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.93</minimum>
+											<!-- 97.02 measured 2026-12-02. The 7 lines left are five
+											     accessors with no caller and main(); both are a delete-or-
+											     exclude decision rather than a test. -->
+											<minimum>0.97</minimum>
 										</limit>
 										<limit>
 											<counter>BRANCH</counter>
 											<value>COVEREDRATIO</value>
-											<minimum>0.76</minimum>
+											<!-- Every branch, both ways. A policy rather than a number:
+											     a new conditional without a test fails the build. The rate
+											     limiter's sweep had never run before this, which is what
+											     the gate at 0.76 was letting through. -->
+											<minimum>1.00</minimum>
 										</limit>
 									</limits>
 								</rule>
