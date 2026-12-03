@@ -1,5 +1,6 @@
 package dev.coreystevens.titlerate.security;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -8,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.LongSupplier;
 
 /**
  * Sliding-window ceilings for the two unauthenticated auth endpoints.
@@ -23,11 +25,20 @@ public class AuthRateLimiter {
     private final Window register;
     private final Window login;
 
+    @Autowired
     public AuthRateLimiter(
         @Value("${auth.ratelimit.register-per-hour}") int registerPerHour,
         @Value("${auth.ratelimit.login-per-minute}") int loginPerMinute) {
-        this.register = new Window(registerPerHour, Duration.ofHours(1));
-        this.login = new Window(loginPerMinute, Duration.ofMinutes(1));
+        this(registerPerHour, loginPerMinute, Duration.ofHours(1), Duration.ofMinutes(1), System::nanoTime);
+    }
+
+    /** Windows and clock injected, so a test can age an entry past its window
+     *  instead of waiting out a real hour. Production uses the constructor
+     *  above and therefore System.nanoTime. */
+    AuthRateLimiter(int registerLimit, int loginLimit,
+                    Duration registerWindow, Duration loginWindow, LongSupplier clock) {
+        this.register = new Window(registerLimit, registerWindow, clock);
+        this.login = new Window(loginLimit, loginWindow, clock);
     }
 
     public boolean allowRegister(String client) { return register.allow(client); }
@@ -54,17 +65,19 @@ public class AuthRateLimiter {
         private final Map<String, List<Long>> hits = new HashMap<>();
         private final int limit;
         private final Duration window;
+        private final LongSupplier clock;
         private int calls;
 
-        Window(int limit, Duration window) {
+        Window(int limit, Duration window, LongSupplier clock) {
             this.limit = limit;
             this.window = window;
+            this.clock = clock;
         }
 
         // nanoTime, not currentTimeMillis: this measures elapsed time, and a clock
         // adjustment mid-window should not hand out or withhold budget.
         synchronized boolean allow(String client) {
-            long now = System.nanoTime();
+            long now = clock.getAsLong();
             long cutoff = now - window.toNanos();
 
             if (++calls % SWEEP_EVERY == 0) {
