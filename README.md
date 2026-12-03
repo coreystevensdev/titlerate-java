@@ -1,9 +1,9 @@
 # TitleRate (Java)
 
 ![CI](https://github.com/coreystevensdev/titlerate-java/actions/workflows/ci.yml/badge.svg)
-![47 tests](https://img.shields.io/badge/tests-47-brightgreen)
+![68 tests](https://img.shields.io/badge/tests-68-brightgreen)
 
-Title insurance premium calculator for PA and NJ. Spring Boot 4.2, Spring Security stateless JWT, Spring Data JPA, PostgreSQL. 47 tests (JUnit 5, MockMvc, a real embedded server for the responses an anonymous caller gets, and Testcontainers Postgres throughout). [Try it](https://titlerate.coreystevens.dev/): quote a premium in the browser, or `POST /api/calculate` with no token. Shares one EC2 instance with five other demos, deployed by GitHub Actions OIDC via SSM. Spin up locally with `docker compose up`.
+Title insurance premium calculator for PA and NJ. Spring Boot 4.2, Spring Security stateless JWT, Spring Data JPA, PostgreSQL. 68 tests (JUnit 5, MockMvc, a real embedded server for the responses an anonymous caller gets, and Testcontainers Postgres throughout). [Try it](https://titlerate.coreystevens.dev/): quote a premium in the browser, or `POST /api/calculate` with no token. Shares one EC2 instance with five other demos, deployed by GitHub Actions OIDC via SSM. Spin up locally with `docker compose up`.
 
 ## Try it
 
@@ -108,7 +108,7 @@ docker compose up
 ## Running Tests
 
 ```bash
-./mvnw test     # the 47 tests
+./mvnw test     # the 68 tests
 ./mvnw verify   # same, plus the jacoco coverage floors
 ```
 
