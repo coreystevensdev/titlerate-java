@@ -5,6 +5,13 @@
 
 Title insurance premium calculator for PA and NJ. Spring Boot 4.2, Spring Security stateless JWT, Spring Data JPA, PostgreSQL. 68 tests (JUnit 5, MockMvc, a real embedded server for the responses an anonymous caller gets, and Testcontainers Postgres throughout). [Try it](https://titlerate.coreystevens.dev/): quote a premium in the browser, or `POST /api/calculate` with no token. Shares one EC2 instance with five other demos, deployed by GitHub Actions OIDC via SSM. Spin up locally with `docker compose up`.
 
+## Engineering at a glance
+
+- Spring Boot REST API for tiered title insurance premiums.
+- JWT authentication, Flyway migrations and PostgreSQL.
+- Testcontainers integration tests, JaCoCo coverage gates and Docker API smoke tests.
+- AWS deployment via GitHub Actions OIDC and SSM.
+
 ## Try it
 
 ```bash
