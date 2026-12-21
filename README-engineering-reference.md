@@ -3,7 +3,7 @@
 ![CI](https://github.com/coreystevensdev/titlerate-java/actions/workflows/ci.yml/badge.svg)
 ![68 tests](https://img.shields.io/badge/tests-68-brightgreen)
 
-Title insurance premium calculator for PA and NJ. Spring Boot 4.2, Spring Security stateless JWT, Spring Data JPA, PostgreSQL. 68 tests (JUnit 5, MockMvc, a real embedded server for the responses an anonymous caller gets, and Testcontainers Postgres throughout). [Try it](https://titlerate.coreystevens.dev/): quote a premium in the browser, or `POST /api/calculate` with no token. Shares one EC2 instance with five other demos, deployed by GitHub Actions OIDC via SSM. Spin up locally with `docker compose up`.
+Illustrative title insurance premium calculator for PA and NJ. See the [main README](README.md) for the project overview. Spring Boot 4.2, Spring Security stateless JWT, Spring Data JPA, PostgreSQL. 68 tests (JUnit 5, MockMvc, a real embedded server for the responses an anonymous caller gets, and Testcontainers Postgres throughout). [Try it](https://titlerate.coreystevens.dev/): quote a premium in the browser, or `POST /api/calculate` with no token. Shares one EC2 instance with five other demos, deployed by GitHub Actions OIDC via SSM. Spin up locally with `docker compose up`.
 
 ## Engineering at a glance
 
@@ -20,13 +20,13 @@ curl -X POST https://titlerate.coreystevens.dev/api/calculate \
   -d '{"state":"PA","policyType":"OWNER","amount":350000,"simultaneousIssue":false}'
 ```
 
-Returns `netPremium` 1100.00 with the tier breakdown that produced it: the first
+Expected demo result from the committed illustrative seed schedule: `netPremium` 1100.00 with the tier breakdown that produced it: the first
 $100,000 at $3.50 per thousand, the remaining $250,000 at $3.00. `ratePerThousandApplied`
 reports the tier the amount actually reached, not the top bracket in the schedule.
 
 ## Problem
 
-Title insurance premiums follow state-filed tiered rate schedules with different rates at different property value bands. Lender policies issued simultaneously with owner policies receive a discount. Quoting the correct premium requires looking up the applicable tier from the filed schedule.
+The project demonstrates tiered premium calculations with illustrative rate schedules. Simultaneous-issue discounts are configured in the seed data. Actual premiums require verified current schedules and applicable rules; this service does not establish them.
 
 ## Solution
 
@@ -40,11 +40,11 @@ A premium accrues across brackets the way income tax does, so the figure on its 
 
 | Method | Path | Auth | What it does |
 | --- | --- | --- | --- |
-| `POST` | `/api/calculate` | none | Quotes a premium from the state's filed schedule. This is what the page calls. |
+| `POST` | `/api/calculate` | none | Calculates a premium from the stored illustrative schedule. This is what the page calls. |
 | `POST` | `/api/auth/register` | none | Creates an account and returns a JWT. |
 | `POST` | `/api/auth/login` | none | Returns a JWT for an existing account. |
 | `GET` | `/api/auth/me` | `ROLE_USER` | The caller's own profile, resolved from the token's subject claim. |
-| `GET` | `/actuator/health` | none | Liveness. What the deploy waits on before it considers the container up. |
+| `GET` | `/actuator/health` | none | Application health status. What the deploy waits on before it considers the container up. |
 | `GET` | `/` | none | The page above, served from `static/index.html`. |
 
 Every public path is pinned one at a time in `SecurityConfig` rather than by opening a prefix, and `anyRequest().authenticated()` catches whatever is not on that list.
@@ -66,9 +66,9 @@ Open-ended final tiers (null `tierEnd`) absorb all remaining amount. The `breakd
 
 | Layer | Technology | Why |
 |---|---|---|
-| Runtime | Spring Boot 4.2, Java 21 | Familiar enterprise Java stack. CI and the compile target pin 21, the current LTS; the shipped image runs a Java 25 JRE over bytecode built for 21, so the runtime moves ahead of the language level rather than with it |
-| Auth | Spring Security stateless + JJWT 0.12.6 | `OncePerRequestFilter` validates Bearer tokens; no session state |
-| ORM | Spring Data JPA + Hibernate | JPQL tier query. Flyway owns the schema; Hibernate runs `ddl-auto=validate` and refuses to boot if the entities drift from it |
+| Runtime | Spring Boot 4.2, Java 21 | Familiar enterprise Java stack. CI and the compile target use 21; the shipped image runs a Java 25 JRE over bytecode built for 21, so the runtime moves ahead of the language level rather than with it |
+| Auth | Spring Security stateless + JJWT 0.13.0 | `OncePerRequestFilter` validates Bearer tokens; no session state |
+| ORM | Spring Data JPA + Hibernate | Spring Data derived tier query. Flyway owns the schema; Hibernate runs `ddl-auto=validate` and refuses to boot if the entities drift from it |
 | Passwords | BCrypt (Spring Security) | Industry-standard hashing with cost factor |
 | Tests | JUnit 5, MockMvc, Testcontainers | Integration tests run against a real Postgres container, so the migrations are exercised in the dialect production uses; `@Sql(test-rates.sql)` narrows the seed per test class |
 | DB | PostgreSQL, 16 in tests and 18 in production | H2 was dropped when Flyway took over the schema, since migrations written to satisfy both engines would never exercise either properly. Testcontainers and CI pin `postgres:16-alpine` while the deployed container is `postgres:18-alpine`, reporting 18.7, so the migrations are exercised in the right dialect but two majors behind the one serving traffic |
@@ -99,13 +99,13 @@ curl -X POST http://localhost:8080/api/auth/register \
   -d '{"email":"test@example.com","password":"password123"}'
 ```
 
-The only endpoint that actually requires the JWT is `GET /api/auth/me`, which resolves the caller's own profile from the token's subject claim, never from a request parameter. `JwtFilter` reads the subject into the authentication principal and the controller looks the user up by it; the role claim never identifies anyone, it only becomes a granted authority so the `hasRole("USER")` gate can fire:
+The exposed profile endpoint `GET /api/auth/me` requires the USER role and a valid JWT, which resolves the caller's own profile from the token's subject claim, never from a request parameter. `JwtFilter` reads the subject into the authentication principal and the controller looks the user up by it; the role claim never identifies anyone, it only becomes a granted authority so the `hasRole("USER")` gate can fire:
 
 ```bash
 curl http://localhost:8080/api/auth/me -H "Authorization: Bearer <token>"
 ```
 
-Or with Docker Compose:
+Or with Docker Compose (API on port 8081):
 
 ```bash
 cp .env.example .env
@@ -121,17 +121,18 @@ docker compose up
 
 Testcontainers starts a real `postgres:16-alpine`, so Docker has to be running.
 
-Coverage is gated by jacoco on `verify`, which is what CI runs. Line coverage is 94.40% and branch 77.78%, measured 2026-12-01 across 20 classes, with floors a point under each. Branch is the lower number and the one worth watching: a new unexercised conditional shows up there first while line coverage can stay flat through it. `TitlerateJavaApplication` is 33% of 3 lines and stays counted rather than excluded, because it is the Spring Boot entrypoint and a test for it would assert the framework's behaviour rather than this code's. The floors are the claim; the percentages are what they were on that date and move with any commit.
+JaCoCo gates coverage during `verify`. The December 1, 2026 baseline was 94.40% line and 77.78% branch coverage. The [December 11, 2026 CI run](https://github.com/coreystevensdev/titlerate-java/actions/runs/48766684167) reported 97.02% line (228/235) and 100% branch (54/54) coverage across 20 classes, with 68 tests. Current enforced floors in `pom.xml` are 97% line and 100% branch. The application entrypoint remains counted. Coverage is not a measure of rate-schedule accuracy or complete system behavior.
 
 ## Known Limitations
 
-- Rate schedules are illustrative tiers for PA and NJ. Verify against current state filings before production use.
+- Rate schedules are illustrative tiers for PA and NJ, dated 2024-01-01. The repository query selects by state and policy type, not effective date. Verify current schedules and applicable rules before production use.
 - `ddl-auto=validate` is a structural check, not a type check. Measured: a renamed table or column fails the boot, but changing a column from `timestamp with time zone` to `timestamp` does not, so a type drifting from its entity will not be caught.
 - No rate schedule update API; changes require a migration or seed update.
 - The auth rate limiter keeps its windows in process. Two replicas therefore allow twice the configured ceiling, and a restart forgets every window. Moving it to Redis would fix both and add a runtime dependency this service does not currently have.
-- The limiter keys on the remote address, so callers sharing one NAT or corporate gateway share a bucket. `server.forward-headers-strategy=NATIVE` means Tomcat rewrites that address from `X-Forwarded-For`, but only when the immediate peer is in its `internalProxies` set, so the header cannot be spoofed from outside.
-- Multi-state test coverage is limited: only PA tiers are seeded in the current test fixtures.
+- The limiter keys on the remote address, so callers sharing one NAT or corporate gateway share a bucket. `server.forward-headers-strategy=NATIVE` means Tomcat rewrites that address from `X-Forwarded-For`, but only when the immediate peer is in its `internalProxies` set, so the trust boundary depends on the proxy configuration and network topology.
+- Multi-state integration test coverage is limited: only PA tiers are seeded in the current integration fixture. Unit tests include illustrative NJ cases.
+- A blank JWT secret generates an ephemeral signing key; tokens then stop working on restart. Configure a durable generated signing secret for deployments.
 
 ## License
 
-MIT
+[MIT](LICENSE)
