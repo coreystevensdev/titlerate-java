@@ -25,12 +25,16 @@ TitleRate prices each slice at its own rate, adds the slices up and shows every 
 ## Architecture
 
 ```mermaid
-flowchart LR
-    A["State, policy type<br/>and amount"] --> B["Look up the rates<br/>for that state"]
-    B --> C["Price each slice<br/>at its own rate"]
-    C --> D["Add them up"]
-    D --> E["Take off the discount<br/>if there is one"]
-    E --> F["Total, plus<br/>every step"]
+---
+config:
+  flowchart:
+    wrappingWidth: 280
+---
+flowchart TB
+    A["State, policy type and amount"] --> B["Look up the rates for that state"]
+    B --> C["Price each slice at its own rate,<br/>then add them up"]
+    C --> D["Take off the discount if there is one"]
+    D --> E["Total, plus every step"]
 ```
 
 Amounts are exact decimals, and each slice is rounded to the cent before they are added. That way the steps shown always match the total.
