@@ -24,7 +24,7 @@ Expected demo result: `netPremium` 1100.00 ($350 for the first $100,000 and $750
 - Stateless JWT authentication, BCrypt password hashing and process-local authentication rate limits.
 - Flyway database migrations and PostgreSQL integration tests.
 
-![TitleRate quoting a $350,000 Pennsylvania owner policy: $1,100.00 net premium, with the two rate bands that produced it, $350 on the first $100,000 and $750 on the remaining $250,000](docs/demo.png)
+![TitleRate estimating a $350,000 Pennsylvania owner policy: $1,100.00 net premium, with the two rate bands that produced it, $350 on the first $100,000 and $750 on the remaining $250,000](docs/demo.png)
 
 ## API endpoints
 
