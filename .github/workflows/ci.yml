@@ -139,6 +139,15 @@ jobs:
             | grep -q '"basePremium"' || { echo "calculate did not answer"; docker logs smoke; exit 1; }
           echo "calculate answered"
 
+      # The README tells people to run docker compose up, so run that too.
+      - name: The README quickstart starts
+        run: |
+          docker compose up -d --build --wait --wait-timeout 120
+          curl -fsS --retry 24 --retry-delay 5 --retry-all-errors http://localhost:8081/actuator/health \
+            | grep -q '"status":"UP"' || { docker compose logs; exit 1; }
+
       - name: Clean up
         if: always()
-        run: docker rm -f smoke smoke-db || true
+        run: |
+          docker rm -f smoke smoke-db || true
+          docker compose down -v || true
