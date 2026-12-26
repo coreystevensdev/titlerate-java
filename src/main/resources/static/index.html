@@ -344,7 +344,7 @@
         fail(r.data.message || "That request was rejected. Check the state and amount.");
         return;
       }
-      if (r.status === 404) { fail("No filed schedule for that state and policy combination."); return; }
+      if (r.status === 404) { fail("No rate schedule for that state and policy combination."); return; }
       fail("The service answered " + r.status + ".");
     }).catch(function () {
       fail("Could not reach the API.");
