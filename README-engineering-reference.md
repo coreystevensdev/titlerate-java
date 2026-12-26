@@ -34,9 +34,9 @@ A REST API that walks the full tier list for a given state and policy type, accu
 
 ## Features
 
-![TitleRate quoting a $350,000 Pennsylvania owner policy: $1,100.00 net premium, with the two rate bands that produced it, $350 on the first $100,000 and $750 on the remaining $250,000](docs/demo.png)
+![TitleRate estimating a $350,000 Pennsylvania owner policy: $1,100.00 net premium, with the two rate bands that produced it, $350 on the first $100,000 and $750 on the remaining $250,000](docs/demo.png)
 
-A premium accrues across brackets the way income tax does, so the figure on its own does not explain itself and the page shows the bands underneath it. $350 of that quote is the first $100,000 at $3.50 per thousand, and the other $750 is the remaining $250,000 at $3.00. "Reached the $3.00 per thousand band" is `ratePerThousandApplied`, which reports the tier the amount actually reached and not the last tier in the schedule.
+A premium accrues across brackets the way income tax does, so the figure on its own does not explain itself and the page shows the bands underneath it. $350 of that estimate is the first $100,000 at $3.50 per thousand, and the other $750 is the remaining $250,000 at $3.00. "Reached the $3.00 per thousand band" is `ratePerThousandApplied`, which reports the tier the amount actually reached and not the last tier in the schedule.
 
 | Method | Path | Auth | What it does |
 | --- | --- | --- | --- |
