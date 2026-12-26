@@ -3,7 +3,7 @@
 ![CI](https://github.com/coreystevensdev/titlerate-java/actions/workflows/ci.yml/badge.svg)
 ![68 tests](https://img.shields.io/badge/tests-68-brightgreen)
 
-Illustrative title insurance premium calculator for PA and NJ. See the [main README](README.md) for the project overview. Spring Boot 4.2, Spring Security stateless JWT, Spring Data JPA, PostgreSQL. 68 tests (JUnit 5, MockMvc, a real embedded server for the responses an anonymous caller gets, and Testcontainers Postgres throughout). [Try it](https://titlerate.coreystevens.dev/): quote a premium in the browser, or `POST /api/calculate` with no token. Shares one EC2 instance with five other demos, deployed by GitHub Actions OIDC via SSM. Spin up locally with `docker compose up`.
+Illustrative title insurance premium calculator for PA and NJ. See the [main README](README.md) for the project overview. Spring Boot 4.2, Spring Security stateless JWT, Spring Data JPA, PostgreSQL. 68 tests (JUnit 6, MockMvc, a real embedded server for the responses an anonymous caller gets, and Testcontainers Postgres throughout). [Try it](https://titlerate.coreystevens.dev/): quote a premium in the browser, or `POST /api/calculate` with no token. Shares one EC2 instance with five other demos, deployed by GitHub Actions OIDC via SSM. Spin up locally with `docker compose up`.
 
 ## Engineering at a glance
 
@@ -26,11 +26,11 @@ reports the tier the amount actually reached, not the top bracket in the schedul
 
 ## Problem
 
-The project demonstrates tiered premium calculations with illustrative rate schedules. Simultaneous-issue discounts are configured in the seed data. Actual premiums require verified current schedules and applicable rules; this service does not establish them.
+A title insurance premium builds up across rate bands, so a total on its own cannot be checked by eye. This service returns the bands along with the total. The schedules are illustrative, and simultaneous-issue discounts are configured in the seed data. Actual premiums require verified current schedules and applicable rules; this service does not establish them.
 
 ## Solution
 
-A REST API that walks the full tier list for a given state and policy type, accumulating premium across rate brackets. Each tier covers a property value band; only the amount within that band is rated at the tier's `ratePerThousand`. The final `basePremium` is the sum across all tiers (the same math as tax bracket accumulation). Simultaneous issue discount applies to the accumulated base.
+A REST API that walks the full tier list for a given state and policy type, accumulating premium across rate brackets. Each tier covers a property value band; only the amount within that band is rated at the tier's `ratePerThousand`. The final `basePremium` is the sum across all tiers (the same math as tax bracket accumulation). Simultaneous issue discount applies to the accumulated base. All amounts are `BigDecimal`, and each tier is rounded to the cent before summation, so the breakdown always adds up to `basePremium`.
 
 ## Features
 
@@ -70,7 +70,7 @@ Open-ended final tiers (null `tierEnd`) absorb all remaining amount. The `breakd
 | Auth | Spring Security stateless + JJWT 0.13.0 | `OncePerRequestFilter` validates Bearer tokens; no session state |
 | ORM | Spring Data JPA + Hibernate | Spring Data derived tier query. Flyway owns the schema; Hibernate runs `ddl-auto=validate` and refuses to boot if the entities drift from it |
 | Passwords | BCrypt (Spring Security) | Industry-standard hashing with cost factor |
-| Tests | JUnit 5, MockMvc, Testcontainers | Integration tests run against a real Postgres container, so the migrations are exercised in the dialect production uses; `@Sql(test-rates.sql)` narrows the seed per test class |
+| Tests | JUnit 6, MockMvc, Testcontainers | Integration tests run against a real Postgres container, so the migrations are exercised in the dialect production uses; `@Sql(test-rates.sql)` narrows the seed per test class |
 | DB | PostgreSQL, 16 in tests and 18 in production | H2 was dropped when Flyway took over the schema, since migrations written to satisfy both engines would never exercise either properly. Testcontainers and CI pin `postgres:16-alpine` while the deployed container is `postgres:18-alpine`, reporting 18.7, so the migrations are exercised in the right dialect but two majors behind the one serving traffic |
 | Infrastructure | AWS EC2 t3.small, PostgreSQL 18 in a container, Caddy | Six demos share the box, nine containers in total, so the JVM is capped at 448m to leave room for its neighbours; it rested at 257m when last measured on 2026-11-20. Caddy terminates TLS per hostname, no ALB and no ACM |
 | IaC | Terraform 1.9, GitHub Actions OIDC | Reproducible infra; CI deploys via short-lived IAM role, no stored AWS credentials |
@@ -130,7 +130,7 @@ JaCoCo gates coverage during `verify`. The December 1, 2026 baseline was 94.40% 
 - No rate schedule update API; changes require a migration or seed update.
 - The auth rate limiter keeps its windows in process. Two replicas therefore allow twice the configured ceiling, and a restart forgets every window. Moving it to Redis would fix both and add a runtime dependency this service does not currently have.
 - The limiter keys on the remote address, so callers sharing one NAT or corporate gateway share a bucket. `server.forward-headers-strategy=NATIVE` means Tomcat rewrites that address from `X-Forwarded-For`, but only when the immediate peer is in its `internalProxies` set, so the trust boundary depends on the proxy configuration and network topology.
-- Multi-state integration test coverage is limited: only PA tiers are seeded in the current integration fixture. Unit tests include illustrative NJ cases.
+- No test checks the rates the app ships with. The integration fixture deletes the seeded rows and loads its own PA tiers, and the unit tests build their NJ rates by hand.
 - A blank JWT secret generates an ephemeral signing key; tokens then stop working on restart. Configure a durable generated signing secret for deployments.
 
 ## License
