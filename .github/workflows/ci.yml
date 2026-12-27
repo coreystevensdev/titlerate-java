@@ -87,8 +87,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Cached because Maven Central throttles by address and runners share
+      # theirs. It refused this build for a full minute on 2026-12-26, through
+      # all of Maven's own retries. On main this also fills the cache the deploy
+      # reads.
       - name: Build Docker image
-        run: docker build -f Dockerfile -t titlerate-java:smoke .
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: titlerate-java:smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max,ignore-error=true
 
       # Was pointed at jdbc:h2:mem with the H2 driver, which is no longer a
       # dependency, and then only ran `docker logs` with nothing asserted after it,
