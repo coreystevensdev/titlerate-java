@@ -161,7 +161,6 @@ jobs:
           # back if anything below fails. Stopped, so the box never holds two JVMs.
           if docker container inspect titlerate >/dev/null 2>&1; then
             docker rm -f titlerate-old >/dev/null 2>&1 || true
-            docker stop titlerate
             docker rename titlerate titlerate-old
           fi
           put_old_back() {
@@ -170,6 +169,7 @@ jobs:
             docker rename titlerate-old titlerate && docker start titlerate
           }
           trap put_old_back EXIT
+          docker stop titlerate-old 2>/dev/null || true
 
           # 8081 on loopback: 8080 belongs to bondcalc on this box, and nothing
           # should reach this except a reverse proxy on the same host.
