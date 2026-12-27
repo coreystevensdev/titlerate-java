@@ -66,7 +66,7 @@ Open-ended final tiers (null `tierEnd`) absorb all remaining amount. The `breakd
 
 | Layer | Technology | Why |
 |---|---|---|
-| Runtime | Spring Boot 4.2, Java 21 | Familiar enterprise Java stack. CI and the compile target use 21; the shipped image runs a Java 25 JRE over bytecode built for 21, so the runtime moves ahead of the language level rather than with it |
+| Runtime | Spring Boot 4.2, Java 21 | Familiar enterprise Java stack. The tests and the shipped image both run on Java 25 over bytecode built for 21, so the runtime moves ahead of the language level rather than with it. The container runs as a plain user |
 | Auth | Spring Security stateless + JJWT 0.13.0 | `OncePerRequestFilter` validates Bearer tokens; no session state |
 | ORM | Spring Data JPA + Hibernate | Spring Data derived tier query. Flyway owns the schema; Hibernate runs `ddl-auto=validate` and refuses to boot if the entities drift from it |
 | Passwords | BCrypt (Spring Security) | Industry-standard hashing with cost factor |
