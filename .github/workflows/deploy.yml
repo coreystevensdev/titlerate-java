@@ -104,13 +104,21 @@ jobs:
         run: echo "image=${ECR_REPO}:sha-${HEAD_SHA:0:7}" >> "$GITHUB_OUTPUT"
 
       # The Dockerfile is multi-stage and builds the jar itself, so there is no
-      # separate Maven step to keep in sync with it.
+      # separate Maven step to keep in sync with it. CI built this commit minutes
+      # ago, so the layers come from its cache and Maven Central is not asked for
+      # anything. No cache-to, because GitHub lets workflow_run read the cache
+      # and not write it.
       - name: Build and push image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         env:
-          IMAGE: ${{ steps.tag.outputs.image }}
-        run: |
-          docker build -t "$IMAGE" .
-          docker push "$IMAGE"
+          # The build record it would upload holds the full image address, and
+          # GitHub masks secrets in logs, not in files anyone can download.
+          DOCKER_BUILD_SUMMARY: false
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.tag.outputs.image }}
+          cache-from: type=gha
 
       # The service listens on 127.0.0.1 only, so the health check has to run on
       # the instance. Deploy and verify are one script: it exits non-zero if the

@@ -7,12 +7,21 @@
 #
 # A rerun went green, so it was rate limiting rather than a missing artifact.
 # A deploy that can fail because a CDN throttles you is the problem, not the
-# throttle. The tag pins 3.10.2 to match .mvn/wrapper exactly, so a local
-# ./mvnw build and this image run the same Maven on the same JDK.
-FROM maven:3.10.2-eclipse-temurin-21 AS build
+# throttle. The tag matches .mvn/wrapper, so a local ./mvnw build and this
+# image run the same Maven on the same JDK.
+FROM maven:3.10.3-eclipse-temurin-21 AS build
 WORKDIR /src
-COPY . .
-RUN mvn -B -ntp package -DskipTests -q
+
+# The libraries, in a layer that only changes when pom.xml does. This is the
+# real build with no source to compile, so it fetches the 230 jars that build
+# needs. dependency:go-offline fetches 563.
+COPY pom.xml .
+RUN mvn -B -ntp -q package -DskipTests -Dspring-boot.repackage.skip
+
+# -o fails the build if the layer above ever misses a library, rather than
+# going back to Maven Central for it.
+COPY src ./src
+RUN mvn -B -ntp -q -o package -DskipTests
 
 # Runtime only. The build stage stays on 21-jdk so the image compiles with the
 # same JDK ci.yml does, and java.version=21 keeps the bytecode at 21 either
