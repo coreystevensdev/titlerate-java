@@ -157,8 +157,19 @@ jobs:
           # below stay inline; they are not secrets.
           export DATABASE_URL DB_USER DB_PASSWORD JWT_SECRET
 
-          docker stop titlerate 2>/dev/null || true
-          docker rm titlerate 2>/dev/null || true
+          # The old container waits, stopped, until the new one is up, and comes
+          # back if anything below fails. Stopped, so the box never holds two JVMs.
+          if docker container inspect titlerate >/dev/null 2>&1; then
+            docker rm -f titlerate-old >/dev/null 2>&1 || true
+            docker stop titlerate
+            docker rename titlerate titlerate-old
+          fi
+          put_old_back() {
+            docker logs titlerate > /root/titlerate-failed.log 2>&1 || true
+            docker rm -f titlerate >/dev/null 2>&1 || true
+            docker rename titlerate-old titlerate && docker start titlerate
+          }
+          trap put_old_back EXIT
 
           # 8081 on loopback: 8080 belongs to bondcalc on this box, and nothing
           # should reach this except a reverse proxy on the same host.
@@ -186,6 +197,8 @@ jobs:
           for i in $(seq 1 24); do
             if curl -fsS http://127.0.0.1:8081/actuator/health 2>/dev/null | grep -q '"status":"UP"'; then
               echo "UP after $((i * 5))s"
+              trap - EXIT
+              docker rm -f titlerate-old >/dev/null 2>&1 || true
 
               # Housekeeping, and only once the health endpoint reports UP: a
               # failed deploy keeps the image it would roll back to. Six services
@@ -206,7 +219,7 @@ jobs:
           # and a Spring startup failure prints the datasource URL with it.
           echo "never reported UP within 120s. Logs stayed on the instance:"
           echo 'To read them:'
-          echo "  aws ssm send-command --instance-ids $INSTANCE_ID --document-name AWS-RunShellScript --parameters 'commands=[\"docker logs --tail 80 titlerate\"]'"
+          echo "  aws ssm send-command --instance-ids $INSTANCE_ID --document-name AWS-RunShellScript --parameters 'commands=[\"tail -n 80 /root/titlerate-failed.log\"]'"
           exit 1
           SCRIPT
 
