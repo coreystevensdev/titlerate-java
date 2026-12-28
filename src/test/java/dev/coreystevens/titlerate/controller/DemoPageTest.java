@@ -11,6 +11,11 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.client.EntityExchangeResult;
 import org.springframework.test.web.servlet.client.RestTestClient;
 
+import javax.imageio.ImageIO;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.regex.Pattern;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -35,7 +40,7 @@ class DemoPageTest {
     }
 
     @Test
-    void rootServesThePageToAnAnonymousCaller() {
+    void rootServesThePageToAnAnonymousCaller() throws IOException {
         var res = get("/");
 
         assertThat(res.getStatus()).isEqualTo(HttpStatus.OK);
@@ -43,6 +48,15 @@ class DemoPageTest {
         assertThat(res.getResponseHeaders().getContentType().toString()).startsWith("text/html");
         assertThat(res.getResponseBody()).isNotNull();
         assertThat(res.getResponseBody().toLowerCase()).contains("<!doctype html");
+
+        var image = Pattern.compile("<meta property=\"og:image\" content=\"https://titlerate\\.coreystevens\\.dev(/[^\"]+)\">")
+            .matcher(res.getResponseBody());
+        assertThat(image.find()).as("a shared link has no picture without an absolute og:image").isTrue();
+        var preview = rest.get().uri(image.group(1)).exchange().returnResult(byte[].class);
+        assertThat(preview.getStatus()).isEqualTo(HttpStatus.OK);
+        var picture = ImageIO.read(new ByteArrayInputStream(preview.getResponseBody()));
+        assertThat(picture.getWidth()).isEqualTo(1200);
+        assertThat(picture.getHeight()).isEqualTo(630);
     }
 
     /**
