@@ -24,7 +24,8 @@ jobs:
 
       - uses: actions/setup-java@v6
         with:
-          java-version: "21"
+          # What the image runs. java.version in pom.xml keeps the bytecode at 21.
+          java-version: "25"
           distribution: temurin
           cache: maven
 
@@ -148,6 +149,10 @@ jobs:
             -d '{"state":"PA","policyType":"OWNER","amount":50000,"simultaneousIssue":false}' \
             | grep -q '"basePremium"' || { echo "calculate did not answer"; docker logs smoke; exit 1; }
           echo "calculate answered"
+
+          uid=$(docker exec smoke id -u)
+          [ "$uid" != 0 ] || { echo "the container runs as root"; exit 1; }
+          echo "running as uid $uid"
 
       # The README tells people to run docker compose up, so run that too.
       - name: The README quickstart starts

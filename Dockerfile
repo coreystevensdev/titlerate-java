@@ -8,8 +8,8 @@
 # A rerun went green, so it was rate limiting rather than a missing artifact.
 # A deploy that can fail because a CDN throttles you is the problem, not the
 # throttle. The tag matches .mvn/wrapper, so a local ./mvnw build and this
-# image run the same Maven on the same JDK.
-FROM maven:3.10.3-eclipse-temurin-21 AS build
+# image run the same Maven.
+FROM maven:3.10.3-eclipse-temurin-25 AS build
 WORKDIR /src
 
 # The libraries, in a layer that only changes when pom.xml does. This is the
@@ -23,14 +23,16 @@ RUN mvn -B -ntp -q package -DskipTests -Dspring-boot.repackage.skip
 COPY src ./src
 RUN mvn -B -ntp -q -o package -DskipTests
 
-# Runtime only. The build stage stays on 21-jdk so the image compiles with the
-# same JDK ci.yml does, and java.version=21 keeps the bytecode at 21 either
-# way; 21 bytecode runs on a 25 JVM. Dependabot proposed this in #20 and it was
-# closed then, because Spring Boot 3.3.12 booted on 25 but warned that
-# org.apache.tomcat.jni.Library had called java.lang.System::load, which is
-# JEP 472 and slated to become an error. 3.5.16 does not warn.
+# Runtime only. The build stage and ci.yml are on 25 as well, so the tests run
+# on the Java this ships, and java.version=21 keeps the bytecode at 21.
+# Dependabot proposed 25 in #20 and it was closed then, because Spring Boot
+# 3.3.12 booted on 25 but warned that org.apache.tomcat.jni.Library had called
+# java.lang.System::load, which is JEP 472 and slated to become an error.
+# 3.5.16 does not warn.
 FROM eclipse-temurin:25-jre
+RUN useradd --system app
 WORKDIR /app
 COPY --from=build /src/target/*.jar app.jar
+USER app
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
