@@ -44,7 +44,7 @@ public class SecurityConfig {
                 // "/" is the demo page, served from static/. Listed explicitly rather
                 // than opening a prefix: anyRequest().authenticated() covers the root,
                 // so without this the page answers 401 to the visitor it exists for.
-                .requestMatchers("/", "/index.html").permitAll()
+                .requestMatchers("/", "/index.html", "/preview.png").permitAll()
                 .requestMatchers("/error", "/actuator/health", "/api/auth/register", "/api/auth/login", "/api/calculate").permitAll()
                 .requestMatchers("/api/auth/me").hasRole("USER")
                 .anyRequest().authenticated()
